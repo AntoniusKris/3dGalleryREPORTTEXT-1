@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REPORT TEXT - Virtual Art Space</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Bebas+Neue&family=DM+Mono:wght@300;400&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{--cream:#f5f0e8;--charcoal:#1a1a1a;--gold:#c9a84c;--muted:#888;--panel-bg:#0c0b09;--danger:#cc6666;}
+  body{background:var(--charcoal);color:var(--cream);font-family:'Cormorant Garamond',serif;overflow:hidden;height:100vh;width:100vw;}
+  #canvas-container{position:fixed;inset:0;}
+  canvas{display:block;width:100%!important;height:100%!important;}
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  #header{position:absolute;top:0;left:0;right:0;padding:20px 32px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(to bottom,rgba(20,16,10,0.92),transparent);}
+  #logo{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.2em;color:var(--gold);}
+  #header-subtitle{font-style:italic;font-size:0.82rem;color:var(--muted);margin-top:3px;letter-spacing:0.06em;}
+  #controls-hint{font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.12em;color:var(--muted);text-align:right;line-height:2;}
+  #bottom-bar{position:absolute;bottom:0;left:0;right:0;padding:18px 32px;background:linear-gradient(to top,rgba(20,16,10,0.95),transparent);display:flex;align-items:center;gap:14px;pointer-events:all;}
+  .bar-btn{font-family:'Bebas Neue',sans-serif;font-size:0.9rem;letter-spacing:0.2em;padding:9px 22px;border:none;cursor:pointer;transition:all 0.2s;}
+  #reload-btn{background:transparent;border:1px solid #2e2a22;color:var(--muted);}
+  #reload-btn:hover{border-color:var(--gold);color:var(--gold);}
+  #config-btn{background:var(--gold);color:var(--charcoal);}
+  #config-btn:hover{background:var(--cream);}
+  #artwork-count{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--muted);letter-spacing:0.1em;margin-left:auto;}
+  #crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;opacity:0.35;}
+  #crosshair::before,#crosshair::after{content:'';position:absolute;background:var(--cream);}
+  #crosshair::before{width:1px;height:100%;left:50%;top:0;}
+  #crosshair::after{width:100%;height:1px;top:50%;left:0;}
+  #toast{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:rgba(201,168,76,0.1);border:1px solid var(--gold);padding:9px 22px;font-family:'DM Mono',monospace;font-size:0.68rem;letter-spacing:0.1em;color:var(--gold);opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;}
+  #toast.show{opacity:1;}
+  #info-plate{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(12,11,9,0.97);border:1px solid var(--gold);padding:14px 28px 12px;text-align:center;opacity:0;transition:opacity 0.35s;pointer-events:none;white-space:nowrap;min-width:220px;}
+  #info-plate.visible{opacity:1;pointer-events:all;z-index:30;position:absolute;}
+  #info-plate h3{font-size:1.15rem;font-style:italic;color:var(--cream);}
+  #info-plate .plate-artist{font-size:0.68rem;font-family:'DM Mono',monospace;color:var(--muted);margin-top:4px;}
+  #info-plate .plate-hints{display:flex;gap:14px;justify-content:center;margin-top:10px;}
+  .hint-chip{font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.1em;padding:4px 10px;border:1px solid #333;color:#666;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;}
+  .hint-chip:hover{border-color:var(--gold);color:var(--gold);}
+  .hint-chip.has-audio{border-color:#3a3020;color:#886633;}
+  .hint-chip.has-audio:hover{border-color:var(--gold);color:var(--gold);}
+  .hint-chip .chip-key{display:inline-block;background:#222;border:1px solid #444;padding:1px 5px;font-size:0.55rem;border-radius:2px;}
+  #detail-panel{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:92vw;background:var(--panel-bg);border-left:1px solid #1e1b14;z-index:100;transform:translateX(110%);transition:transform 0.42s cubic-bezier(0.22,1,0.36,1);display:flex;flex-direction:column;overflow:hidden;pointer-events:none;}
+  #detail-panel.open{transform:translateX(0);pointer-events:all;}
+  #detail-panel.mobile-sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-width:100%;height:80vh;max-height:80vh;border-left:none;border-top:2px solid var(--gold);border-radius:16px 16px 0 0;transform:translateY(110%);}
+  #detail-panel.mobile-sheet.open{transform:translateY(0);}
+  #detail-drag-handle{display:none;width:40px;height:4px;background:#333;border-radius:2px;margin:10px auto 4px;flex-shrink:0;}
+  #detail-panel.mobile-sheet #detail-drag-handle{display:block;}
+  #detail-close{position:absolute;top:18px;right:20px;background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;transition:color 0.2s;z-index:2;line-height:1;-webkit-tap-highlight-color:transparent;padding:8px;touch-action:manipulation;}
+  #detail-close:hover{color:var(--cream);}
+  #detail-img-wrap{width:100%;height:220px;flex-shrink:0;overflow:hidden;background:#111;position:relative;}
+  #detail-panel.mobile-sheet #detail-img-wrap{height:160px;}
+  #detail-img{width:100%;height:100%;object-fit:cover;object-position:center top;filter:brightness(0.75);}
+  #detail-img-gradient{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,var(--panel-bg) 100%);}
+  #detail-body{flex:1;overflow-y:auto;padding:0 28px 32px;scrollbar-width:thin;scrollbar-color:#2a2520 transparent;-webkit-overflow-scrolling:touch;}
+  #detail-body::-webkit-scrollbar{width:4px;}
+  #detail-body::-webkit-scrollbar-thumb{background:#2a2520;}
+  #detail-title{font-size:1.7rem;font-style:italic;line-height:1.2;color:var(--cream);margin-bottom:4px;margin-top:8px;}
+  #detail-artist{font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--gold);letter-spacing:0.12em;margin-bottom:6px;}
+  #detail-year{font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);letter-spacing:0.1em;margin-bottom:20px;}
+  .detail-divider{width:32px;height:1px;background:var(--gold);margin-bottom:18px;opacity:0.5;}
+  #detail-description{font-size:1.02rem;line-height:1.75;color:#ccc8be;font-weight:300;letter-spacing:0.01em;}
+  #detail-description p+p{margin-top:14px;}
+  #detail-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px;}
+  .detail-tag{font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.1em;padding:4px 10px;border:1px solid #2a2520;color:#666;text-transform:uppercase;}
+  #audio-section{margin-top:24px;background:#111009;border:1px solid #1e1b14;padding:16px 18px;}
+  #audio-label{font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.15em;color:var(--muted);margin-bottom:12px;text-transform:uppercase;display:flex;align-items:center;gap:8px;}
+  #audio-label::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:0.3;transform:scale(1)}50%{opacity:1;transform:scale(1.3)}}
+  #audio-label.paused::before{animation:none;opacity:0.2;}
+  .audio-controls{display:flex;align-items:center;gap:12px;}
+  #play-pause-btn{width:38px;height:38px;border-radius:50%;background:var(--gold);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;color:var(--charcoal);font-size:0.9rem;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+  #play-pause-btn:hover{background:var(--cream);transform:scale(1.05);}
+  #audio-progress-wrap{flex:1;cursor:pointer;padding:8px 0;position:relative;touch-action:manipulation;}
+  #audio-track{width:100%;height:2px;background:#2a2520;position:relative;}
+  #audio-fill{height:100%;background:var(--gold);width:0%;transition:width 0.1s linear;}
+  #audio-thumb{position:absolute;top:50%;right:-5px;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:var(--gold);transition:left 0.1s linear;}
+  #audio-time{font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--muted);white-space:nowrap;flex-shrink:0;min-width:72px;text-align:right;}
+  #audio-no-src{font-family:'DM Mono',monospace;font-size:0.65rem;color:#444;letter-spacing:0.08em;display:none;}
+  #audio-track-name{font-size:0.8rem;font-style:italic;color:#554c3a;margin-top:10px;line-height:1.4;}
+  /* minimap */
+  #minimap{position:absolute;top:82px;right:24px;width:120px;height:120px;opacity:0.55;pointer-events:none;}
+  #minimap canvas{width:120px;height:120px;}
+  /* Config Panel */
+  #config-panel{position:fixed;inset:0;background:rgba(6,5,3,0.96);backdrop-filter:blur(14px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.3s;}
+  #config-panel.open{opacity:1;pointer-events:all;}
+  #config-box{background:#0e0d0b;border:1px solid #2a2620;width:600px;max-width:96vw;padding:40px 44px 36px;position:relative;max-height:90vh;overflow-y:auto;}
+  #config-box h2{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:0.22em;color:var(--gold);margin-bottom:6px;}
+  #config-box .cfg-sub{font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);letter-spacing:0.08em;line-height:1.9;margin-bottom:28px;}
+  .cfg-field{margin-bottom:20px;}
+  .cfg-field label{display:block;font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:7px;}
+  .cfg-field input{width:100%;padding:11px 14px;background:#161410;border:1px solid #2e2a22;color:var(--cream);font-family:'DM Mono',monospace;font-size:0.73rem;outline:none;transition:border-color 0.2s;}
+  .cfg-field input:focus{border-color:var(--gold);}
+  .cfg-field input::placeholder{color:#333;}
+  .cfg-hint{font-family:'DM Mono',monospace;font-size:0.58rem;color:#444;letter-spacing:0.06em;margin-top:6px;line-height:1.7;}
+  .cfg-hint a{color:#665030;text-decoration:none;}
+  .cfg-hint a:hover{color:var(--gold);}
+  #cfg-status{font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);letter-spacing:0.08em;margin-bottom:18px;min-height:1.4em;}
+  #cfg-status.ok{color:#6a9a5a;}
+  #cfg-status.err{color:#cc6666;}
+  #cfg-status.loading{color:var(--gold);}
+  .cfg-actions{display:flex;gap:10px;align-items:center;margin-top:8px;}
+  .cfg-btn{font-family:'Bebas Neue',sans-serif;font-size:0.9rem;letter-spacing:0.18em;padding:11px 28px;cursor:pointer;border:none;transition:all 0.2s;}
+  .cfg-btn-primary{background:var(--gold);color:var(--charcoal);}
+  .cfg-btn-primary:hover{background:var(--cream);}
+  .cfg-btn-secondary{background:transparent;border:1px solid #2e2a22;color:var(--muted);}
+  .cfg-btn-secondary:hover{border-color:var(--cream);color:var(--cream);}
+  #close-config{position:absolute;top:18px;right:20px;background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;transition:color 0.2s;}
+  #close-config:hover{color:var(--cream);}
+  #sheet-guide{background:#0a0908;border:1px solid #1e1b14;padding:16px 18px;margin-bottom:24px;}
+  #sheet-guide h4{font-family:'Bebas Neue',sans-serif;font-size:0.8rem;letter-spacing:0.18em;color:var(--muted);margin-bottom:10px;}
+  .col-grid{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;font-family:'DM Mono',monospace;font-size:0.6rem;}
+  .col-letter{color:var(--gold);font-weight:400;}
+  .col-desc{color:#555;}
+  /* Start Screen */
+  #start-screen{position:fixed;inset:0;background:var(--charcoal);z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.7s;}
+  #start-screen h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,10vw,7rem);letter-spacing:0.3em;color:var(--gold);}
+  #gallery-display-title{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.3rem;color:var(--cream);letter-spacing:0.06em;opacity:0.85;}
+  #gallery-display-subtitle{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--muted);letter-spacing:0.1em;}
+  #enter-btn{margin-top:14px;font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:0.3em;padding:14px 52px;background:transparent;border:1px solid var(--gold);color:var(--gold);cursor:pointer;transition:all 0.3s;}
+  #enter-btn:hover{background:var(--gold);color:var(--charcoal);}
+  #start-loading{font-family:'DM Mono',monospace;font-size:0.63rem;color:var(--muted);letter-spacing:0.15em;min-height:1em;}
+  #start-config-link{font-family:'DM Mono',monospace;font-size:0.6rem;color:#444;letter-spacing:0.1em;cursor:pointer;margin-top:6px;transition:color 0.2s;text-decoration:underline;text-underline-offset:3px;}
+  #start-config-link:hover{color:var(--gold);}
+  #start-gas-status{font-family:'DM Mono',monospace;font-size:0.6rem;color:#444;letter-spacing:0.1em;min-height:1em;}
+  #start-gas-status.ok{color:#6a9a5a;}
+  #start-gas-status.err{color:#cc6666;}
+  /* Portrait warning */
+  #portrait-warning{display:none;position:fixed;inset:0;z-index:9999;background:var(--charcoal);flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:32px;}
+  #portrait-warning .rotate-icon{font-size:3rem;animation:rotateHint 2s ease-in-out infinite;}
+  @keyframes rotateHint{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+  #portrait-warning h2{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:0.2em;color:var(--gold);}
+  #portrait-warning p{font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--muted);letter-spacing:0.1em;line-height:1.8;}
+  @media(orientation:portrait)and(max-width:768px){#portrait-warning{display:flex;}}
+  /* Mobile joystick */
+  #mobile-controls{display:none;position:fixed;inset:0;z-index:20;pointer-events:none;}
+  .touch-device #mobile-controls{display:block;}
+  #joystick-zone{position:absolute;left:0;bottom:0;width:42%;height:100%;pointer-events:all;}
+  #look-zone{position:absolute;right:0;bottom:0;width:58%;height:100%;pointer-events:all;}
+  #joystick-base{position:absolute;width:110px;height:110px;border-radius:50%;border:2px solid rgba(201,168,76,0.25);background:rgba(12,10,6,0.45);transform:translate(-50%,-50%);display:none;pointer-events:none;backdrop-filter:blur(4px);}
+  #joystick-base.active{display:block;}
+  #joystick-thumb{position:absolute;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(201,168,76,0.9),rgba(160,120,30,0.7));border:2px solid rgba(201,168,76,0.6);top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 12px rgba(201,168,76,0.3);}
+  #joystick-base::before,#joystick-base::after{content:'';position:absolute;background:rgba(201,168,76,0.2);}
+  #joystick-base::before{width:1px;height:100%;left:50%;top:0;}
+  #joystick-base::after{width:100%;height:1px;top:50%;left:0;}
+  #interact-btn{position:fixed;right:22px;bottom:90px;width:60px;height:60px;border-radius:50%;background:rgba(12,10,6,0.6);border:2px solid rgba(201,168,76,0.4);color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:0.75rem;letter-spacing:0.15em;display:none;align-items:center;justify-content:center;cursor:pointer;pointer-events:all;transition:all 0.15s;backdrop-filter:blur(4px);text-align:center;line-height:1.2;flex-direction:column;gap:1px;z-index:110;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;}
+  .touch-device #interact-btn{display:flex;}
+  #interact-btn.highlighted{border-color:var(--gold);background:rgba(201,168,76,0.18);box-shadow:0 0 16px rgba(201,168,76,0.35);animation:interactPulse 1.2s ease-in-out infinite;}
+  @keyframes interactPulse{0%,100%{box-shadow:0 0 10px rgba(201,168,76,0.25)}50%{box-shadow:0 0 22px rgba(201,168,76,0.6)}}
+  #interact-btn .interact-icon{font-size:1.3rem;line-height:1;}
+  #interact-btn .interact-label{font-size:0.48rem;color:rgba(201,168,76,0.7);}
+  body.detail-open #mobile-controls{pointer-events:none!important;}
+  body.detail-open #interact-btn{pointer-events:none!important;display:none!important;}
+  #look-hint{position:absolute;right:100px;top:50%;transform:translateY(-50%);font-family:'DM Mono',monospace;font-size:0.55rem;letter-spacing:0.12em;color:rgba(255,255,255,0.12);pointer-events:none;transition:opacity 0.5s;}
+  @media(max-width:900px)and(orientation:landscape){
+    #header{padding:10px 16px;}#logo{font-size:1.4rem;}#controls-hint{display:none;}
+    #bottom-bar{padding:10px 16px;}.bar-btn{padding:7px 14px;font-size:0.78rem;}
+    #info-plate{bottom:68px;padding:10px 18px 9px;}#info-plate h3{font-size:1rem;}
+  }
+</style>
+</head>
+<body>
+
+<div id="start-screen">
+  <h1>REPORT TEXT</h1>
+  <div id="gallery-display-title">Virtual Art Space</div>
+  <div id="gallery-display-subtitle"></div>
+  <div id="start-gas-status"></div>
+  <button id="enter-btn">ENTER THE GALLERY</button>
+  <div id="start-loading"></div>
+  <div id="start-config-link">⚙ configure data source</div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div id="portrait-warning">
+  <div class="rotate-icon">📱</div>
+  <h2>ROTATE YOUR DEVICE</h2>
+  <p>GALERIE is best experienced<br>in landscape mode.</p>
+</div>
+
+<div id="mobile-controls">
+  <div id="joystick-zone">
+    <div id="joystick-base"><div id="joystick-thumb"></div></div>
+  </div>
+  <div id="look-zone"><div id="look-hint">SWIPE TO LOOK</div></div>
+</div>
+
+<button id="interact-btn" title="View details">
+  <span class="interact-icon">🖼</span>
+  <span class="interact-label">DETAILS</span>
+</button>
+
+<div id="ui">
+  <div id="header">
+    <div>
+      <div id="logo">GALERIE</div>
+      <div id="header-subtitle"></div>
+    </div>
+    <div id="controls-hint">WASD / ARROWS — MOVE<br>MOUSE — LOOK · CLICK — LOCK<br>E — VIEW DETAIL / AUDIO</div>
+  </div>
+  <div id="toast"></div>
+  <div id="crosshair"></div>
+  <div id="info-plate">
+    <h3 id="plate-title">Untitled</h3>
+    <div class="plate-artist" id="plate-artist"></div>
+    <div class="plate-hints">
+      <div class="hint-chip" id="detail-chip"><span class="chip-key">E</span> DETAILS</div>
+      <div class="hint-chip has-audio" id="audio-chip" style="display:none"><span>♪</span> AUDIO</div>
+    </div>
+  </div>
+  <div id="bottom-bar">
+    <button class="bar-btn" id="reload-btn">↻ RELOAD DATA</button>
+    <button class="bar-btn" id="config-btn">⚙ DATA SOURCE</button>
+    <span id="artwork-count">0 artworks</span>
+  </div>
+</div>
+
+<div id="detail-panel">
+  <div id="detail-drag-handle"></div>
+  <button id="detail-close">✕</button>
+  <div id="detail-img-wrap">
+    <img id="detail-img" src="" alt="" />
+    <div id="detail-img-gradient"></div>
+  </div>
+  <div id="detail-body">
+    <div id="detail-title">Untitled</div>
+    <div id="detail-artist"></div>
+    <div id="detail-year"></div>
+    <div class="detail-divider"></div>
+    <div id="detail-description"></div>
+    <div id="detail-tags"></div>
+    <div id="audio-section">
+      <div id="audio-label" class="paused">AUDIO GUIDE</div>
+      <div id="audio-no-src">No audio available for this artwork.</div>
+      <div class="audio-controls" id="audio-controls">
+        <button id="play-pause-btn">▶</button>
+        <div id="audio-progress-wrap">
+          <div id="audio-track"><div id="audio-fill"></div><div id="audio-thumb"></div></div>
+        </div>
+        <div id="audio-time">0:00 / 0:00</div>
+      </div>
+      <div id="audio-track-name"></div>
+    </div>
+  </div>
+</div>
+
+<div id="config-panel">
+  <div id="config-box">
+    <button id="close-config">✕</button>
+    <h2>DATA SOURCE</h2>
+    <p class="cfg-sub">
+      Paste your Google Apps Script Web App URL below.<br>
+      The gallery will fetch artwork data from your spreadsheet automatically.
+    </p>
+    <div id="sheet-guide">
+      <h4>SPREADSHEET COLUMN FORMAT</h4>
+      <div class="col-grid">
+        <span class="col-letter">A</span><span class="col-desc">Title</span>
+        <span class="col-letter">B</span><span class="col-desc">Artist / Author</span>
+        <span class="col-letter">C</span><span class="col-desc">Year</span>
+        <span class="col-letter">D</span><span class="col-desc">Image URL</span>
+        <span class="col-letter">E</span><span class="col-desc">Tags / Keywords (comma-separated)</span>
+        <span class="col-letter">F</span><span class="col-desc">Description</span>
+        <span class="col-letter">G</span><span class="col-desc">Audio URL (optional)</span>
+      </div>
+      <div class="cfg-hint" style="margin-top:10px">
+        Sheet tabs: <strong style="color:#665030">North · South · East · West · NorthInner · SouthInner · EastInner · WestInner</strong><br>
+        Row 1 is treated as headers and skipped automatically. Each wall fits ~4–6 artworks.
+      </div>
+    </div>
+    <div class="cfg-field">
+      <label>Google Apps Script Web App URL</label>
+      <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycbw5X4ktfw_B3v2EJiDId_wPQM7OIiejOfpYm9d5GoAGI8xGj0lHF0JwjjLtwE3-ZMOW/exec" />
+      <div class="cfg-hint">
+        In Apps Script: Deploy → New deployment → Web App<br>
+        Execute as: <em>Me</em> · Who has access: <em>Anyone</em>
+      </div>
+    </div>
+    <div id="cfg-status"></div>
+    <div class="cfg-actions">
+      <button class="cfg-btn cfg-btn-primary" id="cfg-test-btn">TEST &amp; APPLY</button>
+      <button class="cfg-btn cfg-btn-secondary" id="cfg-cancel-btn">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<audio id="global-audio" preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIGURATION
+// ═══════════════════════════════════════════════════════════════
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw5X4ktfw_B3v2EJiDId_wPQM7OIiejOfpYm9d5GoAGI8xGj0lHF0JwjjLtwE3-ZMOW/exec';
+
+// Wall names — must match sheet tab names exactly.
+// Layout: cross-shaped museum with 8 wall surfaces.
+//   Outer walls: North, South, East, West (perimeter)
+//   Inner walls: NorthInner, SouthInner, EastInner, WestInner (central divider faces)
+const WALL_ORDER = ['North','South','East','West','NorthInner','SouthInner','EastInner','WestInner'];
+
+let gasUrl        = localStorage.getItem('galerie_gas_url') || DEFAULT_GAS_URL;
+let galleryName   = 'Virtual Art Space';
+let galleryCurator= '';
+let wallTemplate  = WALL_ORDER.map(()=>[]);
+const isTouchDevice = ('ontouchstart' in window)||(navigator.maxTouchPoints>0);
+
+function updateStartStatus(){
+  const el=document.getElementById('start-gas-status');
+  if(gasUrl){el.textContent='✓ data source configured';el.className='ok';}
+  else{el.textContent='⚠ no data source — configure below';el.className='err';}
+}
+updateStartStatus();
+
+async function fetchGalleryData(url){
+  const res=await fetch(url);
+  if(!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data=await res.json();
+  if(data.error) throw new Error(data.message||'GAS error');
+  return data;
+}
+
+async function loadAndBuildGallery(url,silent){
+  if(!url){showToast('No data source URL configured.');return;}
+  if(!silent) showToast('Loading gallery data…');
+  try{
+    const data=await fetchGalleryData(url);
+    galleryName=data.galleryName||'Virtual Art Space';
+    galleryCurator=data.galleryCurator||'';
+    WALL_ORDER.forEach((wall,i)=>{
+      wallTemplate[i]=(data.walls&&data.walls[wall])?data.walls[wall]:[];
+    });
+    for(let i=0;i<WALL_ORDER.length;i++) buildWall(i,wallTemplate[i]);
+    document.getElementById('header-subtitle').textContent=galleryName!=='Virtual Art Space'?galleryName:'';
+    document.getElementById('gallery-display-title').textContent=galleryName;
+    document.getElementById('gallery-display-subtitle').textContent=galleryCurator?`Curated by ${galleryCurator}`:'';
+    showToast(`Gallery loaded — ${wallArtworks.flat().length} artwork(s)`);
+  }catch(e){showToast('Failed to load data: '+e.message);console.error(e);}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CROSS-SHAPED MUSEUM LAYOUT
+//
+//  ┌──────┐
+//  │  N   │
+//  ├──┬───┤
+//  │W │ E │   Central divider walls run N-S and E-W
+//  ├──┴───┤   creating 4 "rooms" each with inner + outer walls
+//  │  S   │
+//  └──────┘
+//
+//  Total room dimensions: 36×36 outer shell, 5.5m tall
+//  Wing width: 14, corridor width: 8
+//  Central cross dividers: 0.3 thick
+// ═══════════════════════════════════════════════════════════════
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x130f0a);
+scene.fog=new THREE.Fog(0x130f0a,10,42);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,0.1,100);
+camera.position.set(0,1.7,0); // start at center of museum
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+// ── Room constants ─────────────────────────────────────────────
+const H=5.5;      // ceiling height
+const WING=14;    // half-length of outer wing from centre
+const CORR=7;     // half-width of corridor
+const THICK=0.3;  // divider wall half-thickness
+const MAT_WALL=new THREE.MeshLambertMaterial({color:0x221e18});
+const MAT_FLOOR=new THREE.MeshLambertMaterial({color:0x181410});
+const MAT_CEIL=new THREE.MeshLambertMaterial({color:0x0e0e0e});
+const MAT_TRIM=new THREE.MeshLambertMaterial({color:0xb8943e});
+const MAT_DIVIDER=new THREE.MeshLambertMaterial({color:0x1e1b14});
+
+function mkPlane(w,d,mat,rx,x,y,z){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+  m.rotation.x=rx;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);
+}
+function mkBox(w,h,d,mat,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;scene.add(m);
+}
+
+// ── Floor & Ceiling (full extent) ─────────────────────────────
+// Cross-shaped — approximate with big squares per wing
+function mkFloor(w,d,x,z){mkPlane(w,d,MAT_FLOOR,-Math.PI/2,x,0,z);}
+function mkCeil(w,d,x,z){mkPlane(w,d,MAT_CEIL,Math.PI/2,x,H,z);}
+
+// Central square + 4 arms
+const CS=CORR*2; // central square width
+mkFloor(CS,CS,0,0);
+mkFloor(CS,WING-CORR,0,-(WING+CORR)/2); // north arm floor
+mkFloor(CS,WING-CORR,0,(WING+CORR)/2);  // south arm floor
+mkFloor(WING-CORR,CS,-(WING+CORR)/2,0); // west arm floor
+mkFloor(WING-CORR,CS,(WING+CORR)/2,0);  // east arm floor
+mkCeil(CS,CS,0,0);
+mkCeil(CS,WING-CORR,0,-(WING+CORR)/2);
+mkCeil(CS,WING-CORR,0,(WING+CORR)/2);
+mkCeil(WING-CORR,CS,-(WING+CORR)/2,0);
+mkCeil(WING-CORR,CS,(WING+CORR)/2,0);
+
+// ── Outer perimeter walls ──────────────────────────────────────
+// North wall (z = -WING)
+mkPlane(CS,H,MAT_WALL,0,0,H/2,-WING);
+// South wall (z = +WING)
+mkPlane(CS,H,MAT_WALL,0,0,H/2,WING); // ry=PI applied via rotation below
+const southWall=scene.children[scene.children.length-1];southWall.rotation.y=Math.PI;
+// East wall (x = +WING)
+mkPlane(CS,H,MAT_WALL,0,WING,H/2,0);
+scene.children[scene.children.length-1].rotation.y=-Math.PI/2;
+// West wall (x = -WING)
+mkPlane(CS,H,MAT_WALL,0,-WING,H/2,0);
+scene.children[scene.children.length-1].rotation.y=Math.PI/2;
+
+// Outer "cheek" walls (sides of each arm corridor)
+// North arm side walls
+mkPlane(WING-CORR,H,MAT_WALL,0,-CORR,H/2,-(WING+CORR)/2);
+scene.children[scene.children.length-1].rotation.y=-Math.PI/2;
+mkPlane(WING-CORR,H,MAT_WALL,0,CORR,H/2,-(WING+CORR)/2);
+scene.children[scene.children.length-1].rotation.y=Math.PI/2;
+// South arm side walls
+mkPlane(WING-CORR,H,MAT_WALL,0,-CORR,H/2,(WING+CORR)/2);
+scene.children[scene.children.length-1].rotation.y=-Math.PI/2;
+mkPlane(WING-CORR,H,MAT_WALL,0,CORR,H/2,(WING+CORR)/2);
+scene.children[scene.children.length-1].rotation.y=Math.PI/2;
+// East arm side walls
+mkPlane(WING-CORR,H,MAT_WALL,0,(WING+CORR)/2,H/2,-CORR);
+mkPlane(WING-CORR,H,MAT_WALL,0,(WING+CORR)/2,H/2,CORR);
+scene.children[scene.children.length-1].rotation.y=Math.PI;
+// West arm side walls
+mkPlane(WING-CORR,H,MAT_WALL,0,-(WING+CORR)/2,H/2,-CORR);
+mkPlane(WING-CORR,H,MAT_WALL,0,-(WING+CORR)/2,H/2,CORR);
+scene.children[scene.children.length-1].rotation.y=Math.PI;
+
+// ── Central divider walls ──────────────────────────────────────
+// N-S divider (runs along Z axis, splits east/west in central hub is not needed for a cross)
+// Actually: the cross shape IS the corridor. We just need inner faces visible from each arm.
+// EastInner & WestInner: faces of central column visible from north/south arms (z-axis walls)
+// NorthInner & SouthInner: faces of central column visible from east/west arms (x-axis walls)
+
+// These dividers are just thin walls placed at the entrance of each arm:
+// They separate the arms visually. For a clean cross, we add partial divider segments.
+
+// North-South divider segment (x = ±CORR, between z=-CORR and z=CORR, the central junction)
+// We skip these as the arms naturally form the cross. Instead, add inner face walls.
+
+// Inner face walls — what you see looking INTO the central hub from each arm:
+// NorthInner: looking south from north arm  → wall at z=-CORR, faces south (+z direction)
+function mkWallFace(w,h,x,y,z,ry){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),MAT_WALL);
+  m.position.set(x,y,z);m.rotation.y=ry;m.receiveShadow=true;scene.add(m);return m;
+}
+// REPLACE all 4 mkWallFace calls with this double-sided version:
+const MAT_WALL_DS = new THREE.MeshLambertMaterial({ color: 0x221e18, side: THREE.DoubleSide });
+
+function mkWallFaceDS(w, h, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), MAT_WALL_DS);
+  m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); return m;
+}
+
+// Door gap width — must match DOOR_HALF in clampToCross
+const DOOR_GAP = 1.2 * 2 + 0.3; // total opening width (2 × DOOR_HALF + a little padding)
+const PANEL_W  = (CS - DOOR_GAP) / 2; // width of each side panel
+
+// NorthInner — two panels left + right of doorway
+mkWallFaceDS(PANEL_W, H, -CORR - PANEL_W/2,       H/2, -CORR, Math.PI);
+mkWallFaceDS(PANEL_W, H,  CORR + PANEL_W/2,       H/2, -CORR, Math.PI);
+// SouthInner
+mkWallFaceDS(PANEL_W, H, -CORR - PANEL_W/2,       H/2,  CORR, 0);
+mkWallFaceDS(PANEL_W, H,  CORR + PANEL_W/2,       H/2,  CORR, 0);
+// EastInner
+mkWallFaceDS(PANEL_W, H,  CORR, H/2, -CORR - PANEL_W/2, Math.PI/2);
+mkWallFaceDS(PANEL_W, H,  CORR, H/2,  CORR + PANEL_W/2, Math.PI/2);
+// WestInner
+mkWallFaceDS(PANEL_W, H, -CORR, H/2, -CORR - PANEL_W/2, -Math.PI/2);
+mkWallFaceDS(PANEL_W, H, -CORR, H/2,  CORR + PANEL_W/2, -Math.PI/2);
+
+// Doorway arch trim (visible opening in each inner wall)
+const DOOR_HALF = 1.2, DOOR_H = 2.6, ARCH_T = 0.08;
+const archMat = new THREE.MeshLambertMaterial({ color: 0x8a6e2a });
+
+function mkDoorArch(x, y, z, ry) {
+  // Left jamb
+  const lj = new THREE.Mesh(new THREE.BoxGeometry(ARCH_T, DOOR_H, ARCH_T), archMat);
+  lj.position.set(x, y, z); lj.rotation.y = ry; scene.add(lj);
+  // Right jamb — offset along the wall axis
+  const rj = lj.clone();
+  rj.position.set(x, y, z); rj.rotation.y = ry; scene.add(rj);
+  // We offset jambs along the perpendicular axis:
+  const offset = new THREE.Vector3(DOOR_HALF, 0, 0).applyEuler(new THREE.Euler(0, ry, 0));
+  lj.position.add(offset); rj.position.sub(offset);
+  // Lintel
+  const ln = new THREE.Mesh(new THREE.BoxGeometry(DOOR_HALF * 2 + ARCH_T, ARCH_T, ARCH_T), archMat);
+  ln.position.set(x, DOOR_H, z); ln.rotation.y = ry; scene.add(ln);
+}
+
+mkDoorArch(0, DOOR_H / 2, -CORR, 0);           // NorthInner door
+mkDoorArch(0, DOOR_H / 2,  CORR, 0);           // SouthInner door
+mkDoorArch( CORR, DOOR_H / 2, 0, Math.PI / 2); // EastInner door
+mkDoorArch(-CORR, DOOR_H / 2, 0, Math.PI / 2); // WestInner door
+
+// ── Trim (baseboard gold strip) ────────────────────────────────
+function mkTrim(w,x,z,ry){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,0.12,0.04),MAT_TRIM);
+  m.position.set(x,0.06,z);m.rotation.y=ry;scene.add(m);
+}
+mkTrim(CS,0,-WING+0.02,0); mkTrim(CS,0,WING-0.02,0);
+mkTrim(CS,WING,0,-Math.PI/2); mkTrim(CS,-WING,0,-Math.PI/2);
+
+// ── Lighting ───────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0xfff8e8,0.2));
+const lightPositions=[
+  [0,-5],[0,5],[-5,0],[5,0],  // central cross
+  [0,-11],[0,11],[-11,0],[11,0], // mid arms
+  [-5,-11],[5,-11],[-5,11],[5,11],[-11,-5],[-11,5],[11,-5],[11,5] // wing corners
+];
+lightPositions.forEach(([x,z])=>{
+  const s=new THREE.SpotLight(0xfff0d0,0.9,20,Math.PI/7,0.55,1.8);
+  s.position.set(x,H-0.1,z);s.target.position.set(x,0,z);s.castShadow=true;
+  scene.add(s);scene.add(s.target);
+  const f=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.25,6),new THREE.MeshLambertMaterial({color:0x666666}));
+  f.position.set(x,H-0.12,z);scene.add(f);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// WALL DEFINITIONS — 8 surfaces
+// Each entry: {name, sAxis ('x' or 'z'), wVal (world pos), artY, ry (rotation)}
+// sAxis: the axis along which artworks spread; wVal: the other axis position
+// ═══════════════════════════════════════════════════════════════
+const wallDefs=[
+  // Outer walls
+  {name:'North',    sAxis:'x', wVal:-WING+0.07,  artY:2.0, ry:0},
+  {name:'South',    sAxis:'x', wVal:WING-0.07,   artY:2.0, ry:Math.PI},
+  {name:'East',     sAxis:'z', wVal:WING-0.07,   artY:2.0, ry:-Math.PI/2},
+  {name:'West',     sAxis:'z', wVal:-WING+0.07,  artY:2.0, ry:Math.PI/2},
+  // Inner divider walls (face inward toward the arm)
+// REPLACE the 4 NorthInner/SouthInner/EastInner/WestInner entries in wallDefs:
+{name:'NorthInner', sAxis:'x', wVal:-CORR+0.07, artY:2.0, ry:0,           sidePanels:true},
+{name:'SouthInner', sAxis:'x', wVal:CORR-0.07,  artY:2.0, ry:Math.PI,     sidePanels:true},
+{name:'EastInner',  sAxis:'z', wVal:CORR-0.07,  artY:2.0, ry:-Math.PI/2,  sidePanels:true},
+{name:'WestInner',  sAxis:'z', wVal:-CORR+0.07, artY:2.0, ry:Math.PI/2,   sidePanels:true},
+];
+
+const wallArtworks=WALL_ORDER.map(()=>[]);
+const ART_H=2.0,GAP=0.45,PAD=0.09,MAX_W=4.5;
+const USABLE_OUTER=CS-1.8;   // usable width on outer/inner walls (=CORR*2 - margin)
+const USABLE_INNER=CS-1.8;
+
+function clearWall(wi){
+  wallArtworks[wi].forEach(a=>{
+    scene.remove(a.group);scene.remove(a.spot);scene.remove(a.spotTarget);
+    a.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});
+  });
+  wallArtworks[wi]=[];
+}
+
+function buildWall(wi,items){
+  clearWall(wi);
+  if(!items||!items.length){updateCount();return;}
+  const def=wallDefs[wi];
+  const n=items.length;
+  const res=new Array(n).fill(null);
+  let done=0;
+  items.forEach((item,i)=>{
+    const L=new THREE.TextureLoader();L.crossOrigin='anonymous';
+    L.load(item.url,tex=>{
+      tex.encoding=THREE.sRGBEncoding;
+      res[i]={tex,...item};
+      if(++done===n)layoutWall(wi,def,res);
+    },undefined,()=>{
+      res[i]={tex:null,...item};
+      if(++done===n)layoutWall(wi,def,res);
+    });
+  });
+}
+
+function layoutWall(wi, def, res) {
+  // Inner walls only use the two side panels — max 2 artworks, one per panel
+  const isInner = def.sidePanels;
+  const USABLE  = isInner ? PANEL_W - 0.6 : USABLE_OUTER;
+
+  // For inner walls, cap at 1 artwork per panel = 2 total
+  const items = isInner ? res.slice(0, 2) : res;
+
+  const aws = items.map(r => {
+    if (!r.tex) return ART_H;
+    const a = r.tex.image.width / r.tex.image.height;
+    return Math.min(ART_H * a, MAX_W);
+  });
+  const fws = aws.map(w => w + PAD * 2), fh = ART_H + PAD * 2;
+  const rawW = fws.reduce((s, w) => s + w, 0) + GAP * (items.length - 1);
+  const sc   = rawW > USABLE ? USABLE / rawW : 1;
+  const sfws = fws.map(w => w * sc), saws = aws.map(w => w * sc);
+  const sAH  = ART_H * sc, sFH = fh * sc, sG = GAP * sc;
+  const tot  = sfws.reduce((s, w) => s + w, 0) + sG * (items.length - 1);
+
+  // For inner walls place one artwork centred on each side panel
+  const panelCentres = isInner
+    ? [-(DOOR_GAP / 2 + PANEL_W / 2), (DOOR_GAP / 2 + PANEL_W / 2)]
+    : null;
+
+  let cur = -tot / 2;
+  items.forEach((r, i) => {
+    const fw = sfws[i], aw = saws[i];
+    // Use fixed panel centre for inner walls, flowing layout for outer
+    const cx = panelCentres ? panelCentres[i] : cur + fw / 2;
+    cur += fw + sG;
+
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(fw, sFH, 0.06),
+      new THREE.MeshLambertMaterial({ color: 0xb8943e })
+    );
+    const artM = r.tex
+      ? new THREE.MeshBasicMaterial({ map: r.tex })
+      : new THREE.MeshLambertMaterial({ color: 0x2a2518 });
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(aw, sAH), artM);
+    art.position.z = 0.046;
+
+    const grp = new THREE.Group();
+    grp.add(frame); grp.add(art);
+    if (def.sAxis === 'x') grp.position.set(cx, def.artY, def.wVal);
+    else                    grp.position.set(def.wVal, def.artY, cx);
+    grp.rotation.y = def.ry;
+
+    const lp = grp.position.clone(); lp.y = H - 0.15;
+    const nudge = 3.0;
+    if (def.sAxis === 'x') lp.z += (def.wVal < 0 ? nudge : -nudge);
+    else                    lp.x += (def.wVal < 0 ? nudge : -nudge);
+
+    const spot = new THREE.SpotLight(0xfff5dc, 2.8, 12, Math.PI / 9, 0.3, 2);
+    spot.position.copy(lp);
+    const st = new THREE.Object3D();
+    st.position.copy(grp.position);
+    spot.target = st;
+    scene.add(st); scene.add(spot); scene.add(grp);
+    wallArtworks[wi].push({ group: grp, spot, spotTarget: st, data: r });
+  });
+  updateCount();
+}
+
+function updateCount(){
+  const n=wallArtworks.flat().length;
+  document.getElementById('artwork-count').textContent=`${n} artwork${n!==1?'s':''}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COLLISION — cross-shaped bounding
+// Player must stay within the cross footprint
+// ═══════════════════════════════════════════════════════════════
+function clampToCross(pos) {
+  const WALL = 0.45;        // distance kept from any solid wall
+  const DOOR_HALF = 1.2;    // half-width of doorway opening
+  const outerLim = WING - WALL;
+  const corrLim  = CORR - WALL;
+
+  const inNS = Math.abs(pos.x) <= CORR;
+  const inEW = Math.abs(pos.z) <= CORR;
+
+  // ── Outer perimeter walls ──────────────────────────
+  if (inNS) {
+    pos.z = Math.max(-outerLim, Math.min(outerLim, pos.z));
+  }
+  if (inEW) {
+    pos.x = Math.max(-outerLim, Math.min(outerLim, pos.x));
+  }
+
+  // ── Arm side walls (cheeks) ────────────────────────
+  if (Math.abs(pos.z) > CORR) {           // in N or S arm
+    pos.x = Math.max(-corrLim, Math.min(corrLim, pos.x));
+  }
+  if (Math.abs(pos.x) > CORR) {           // in E or W arm
+    pos.z = Math.max(-corrLim, Math.min(corrLim, pos.z));
+  }
+
+  // ── Inner divider walls with doorways ─────────────
+  // NorthInner: z = -CORR boundary (entering north arm from hub)
+  if (pos.z < -CORR + WALL && pos.z > -CORR - WALL) {
+    if (Math.abs(pos.x) > DOOR_HALF) {   // not in doorway → block
+      pos.z = -CORR + WALL;
+    }
+  }
+  // SouthInner: z = +CORR boundary
+  if (pos.z > CORR - WALL && pos.z < CORR + WALL) {
+    if (Math.abs(pos.x) > DOOR_HALF) {
+      pos.z = CORR - WALL;
+    }
+  }
+  // EastInner: x = +CORR boundary
+  if (pos.x > CORR - WALL && pos.x < CORR + WALL) {
+    if (Math.abs(pos.z) > DOOR_HALF) {
+      pos.x = CORR - WALL;
+    }
+  }
+  // WestInner: x = -CORR boundary
+  if (pos.x < -CORR + WALL && pos.x > -CORR - WALL) {
+    if (Math.abs(pos.z) > DOOR_HALF) {
+      pos.x = -CORR + WALL;
+    }
+  }
+
+  // ── Hard fallback: outside cross entirely ──────────
+  if (!inNS && !inEW) {
+    if (Math.abs(pos.x) > Math.abs(pos.z)) {
+      pos.x = Math.sign(pos.x) * corrLim;
+    } else {
+      pos.z = Math.sign(pos.z) * corrLim;
+    }
+  }
+}
+
+// ── Controls ──────────────────────────────────────────────────
+let yaw=0,pitch=0,mF=false,mB=false,mL=false,mR=false,locked=false;
+const vel=new THREE.Vector3();
+function safeRequestPointerLock(){try{if(renderer.domElement.requestPointerLock)renderer.domElement.requestPointerLock();}catch(e){}}
+function safeExitPointerLock(){try{if(document.exitPointerLock)document.exitPointerLock();}catch(e){}}
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;});
+renderer.domElement.addEventListener('click',()=>{if(!document.getElementById('config-panel').classList.contains('open')&&!document.getElementById('detail-panel').classList.contains('open'))safeRequestPointerLock();});
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*0.0022;pitch-=e.movementY*0.0022;pitch=Math.max(-Math.PI/3,Math.min(Math.PI/3,pitch));});
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+  if(e.key==='w'||e.key==='W'||e.key==='ArrowUp')mF=true;
+  if(e.key==='s'||e.key==='S'||e.key==='ArrowDown')mB=true;
+  if(e.key==='a'||e.key==='A'||e.key==='ArrowLeft')mL=true;
+  if(e.key==='d'||e.key==='D'||e.key==='ArrowRight')mR=true;
+  if((e.key==='e'||e.key==='E')&&nearestArtwork)openDetail(nearestArtwork.data);
+  if(e.key==='Escape')closeDetail();
+});
+document.addEventListener('keyup',e=>{
+  if(isTouchDevice)return;
+  if(e.key==='w'||e.key==='W'||e.key==='ArrowUp')mF=false;
+  if(e.key==='s'||e.key==='S'||e.key==='ArrowDown')mB=false;
+  if(e.key==='a'||e.key==='A'||e.key==='ArrowLeft')mL=false;
+  if(e.key==='d'||e.key==='D'||e.key==='ArrowRight')mR=false;
+});
+
+const SPEED=3.8;
+const clock=new THREE.Clock();
+
+// ── Proximity ─────────────────────────────────────────────────
+const infoPlate=document.getElementById('info-plate');
+let nearestArtwork=null;
+function checkProximity(){
+  let near=null,nd=Infinity;
+  wallArtworks.flat().forEach(a=>{
+    const d=camera.position.distanceTo(a.group.position);
+    if(d<4.5&&d<nd){nd=d;near=a;}
+  });
+  if(near){
+    if(near!==nearestArtwork){
+      document.getElementById('plate-title').textContent=near.data.title||'Untitled';
+      document.getElementById('plate-artist').textContent=near.data.artist||'';
+      const ac=document.getElementById('audio-chip');
+      ac.style.display=near.data.audioUrl?'flex':'none';
+    }
+    infoPlate.classList.add('visible');nearestArtwork=near;
+    const ib=document.getElementById('interact-btn');
+    ib.classList.add('highlighted');
+    ib.querySelector('.interact-icon').textContent=near.data.audioUrl?'♪':'🖼';
+    ib.querySelector('.interact-label').textContent=near.data.audioUrl?'AUDIO':'DETAILS';
+  } else {
+    infoPlate.classList.remove('visible');nearestArtwork=null;
+    const ib=document.getElementById('interact-btn');
+    ib.classList.remove('highlighted');
+    ib.querySelector('.interact-icon').textContent='🖼';
+    ib.querySelector('.interact-label').textContent='DETAILS';
+  }
+}
+document.getElementById('detail-chip').addEventListener('click',()=>{if(nearestArtwork)openDetail(nearestArtwork.data);});
+document.getElementById('audio-chip').addEventListener('click',()=>{if(nearestArtwork){openDetail(nearestArtwork.data);setTimeout(()=>playAudio(),300);}});
+
+// ── Detail panel ──────────────────────────────────────────────
+const detailPanel=document.getElementById('detail-panel');
+if(isTouchDevice)detailPanel.classList.add('mobile-sheet');
+function openDetail(data){
+  safeExitPointerLock();document.body.classList.add('detail-open');
+  document.getElementById('detail-img').src=data.url||'';
+  document.getElementById('detail-title').textContent=data.title||'Untitled';
+  document.getElementById('detail-artist').textContent=data.artist||'';
+  document.getElementById('detail-year').textContent=data.year||'';
+  const descEl=document.getElementById('detail-description');descEl.innerHTML='';
+  if(data.description){
+    data.description.split(/\n\n+/).forEach(para=>{const p=document.createElement('p');p.textContent=para.trim();descEl.appendChild(p);});
+  } else {descEl.innerHTML='<p style="color:#444;font-style:italic">No description available.</p>';}
+  const tagsEl=document.getElementById('detail-tags');tagsEl.innerHTML='';
+  (data.tags||[]).forEach(tag=>{const s=document.createElement('span');s.className='detail-tag';s.textContent=tag;tagsEl.appendChild(s);});
+  loadAudioForArtwork(data);detailPanel.classList.add('open');
+  setTimeout(()=>{document.getElementById('detail-body').scrollTop=0;},50);
+}
+function closeDetail(){detailPanel.classList.remove('open');document.body.classList.remove('detail-open');stopAudio();}
+const closeBtn=document.getElementById('detail-close');
+closeBtn.addEventListener('click',closeDetail);
+closeBtn.addEventListener('touchend',function(e){e.preventDefault();closeDetail();},{passive:false});
+
+// ── Audio ─────────────────────────────────────────────────────
+const audioEl=document.getElementById('global-audio');
+const playBtn=document.getElementById('play-pause-btn');
+const fillEl=document.getElementById('audio-fill');
+const thumbEl=document.getElementById('audio-thumb');
+const timeEl=document.getElementById('audio-time');
+const audioLabel=document.getElementById('audio-label');
+const audioControls=document.getElementById('audio-controls');
+const audioNoSrc=document.getElementById('audio-no-src');
+const audioTrackName=document.getElementById('audio-track-name');
+function loadAudioForArtwork(data){stopAudio();if(data.audioUrl){audioEl.src=data.audioUrl;audioEl.load();audioControls.style.display='flex';audioNoSrc.style.display='none';audioTrackName.textContent=data.audioLabel||'';}else{audioEl.src='';audioControls.style.display='none';audioNoSrc.style.display='block';audioTrackName.textContent='';}updateTimeDisplay();}
+function playAudio(){if(!audioEl.src)return;audioEl.play().catch(()=>{});}
+function stopAudio(){if(!audioEl.paused)audioEl.pause();audioEl.currentTime=0;syncAudioUI();}
+playBtn.addEventListener('click',()=>{if(audioEl.paused)audioEl.play().catch(()=>{});else audioEl.pause();});
+audioEl.addEventListener('play',()=>{playBtn.textContent='⏸';audioLabel.classList.remove('paused');});
+audioEl.addEventListener('pause',()=>{playBtn.textContent='▶';audioLabel.classList.add('paused');});
+audioEl.addEventListener('ended',()=>{playBtn.textContent='▶';audioLabel.classList.add('paused');syncAudioUI();});
+audioEl.addEventListener('timeupdate',syncAudioUI);
+function syncAudioUI(){const pct=audioEl.duration?audioEl.currentTime/audioEl.duration*100:0;fillEl.style.width=pct+'%';thumbEl.style.left=`calc(${pct}% - 5px)`;updateTimeDisplay();}
+function updateTimeDisplay(){timeEl.textContent=`${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration||0)}`;}
+function fmt(s){const m=Math.floor(s/60);return m+':'+(Math.floor(s%60)+'').padStart(2,'0');}
+document.getElementById('audio-progress-wrap').addEventListener('click',e=>{if(!audioEl.duration)return;const rect=e.currentTarget.getBoundingClientRect();audioEl.currentTime=((e.clientX-rect.left)/rect.width)*audioEl.duration;});
+
+// ── Toast ─────────────────────────────────────────────────────
+const toastEl=document.getElementById('toast');let toastTimer;
+function showToast(msg){clearTimeout(toastTimer);toastEl.textContent=msg;toastEl.classList.add('show');toastTimer=setTimeout(()=>toastEl.classList.remove('show'),3400);}
+
+// ── Render loop ───────────────────────────────────────────────
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(window._joystickTick)window._joystickTick();
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;camera.rotation.x=pitch;
+  if(mF||mB||mL||mR){
+    const fwd=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+    const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    vel.set(0,0,0);
+    if(mF)vel.addScaledVector(fwd,-SPEED*dt);
+    if(mB)vel.addScaledVector(fwd,SPEED*dt);
+    if(mL)vel.addScaledVector(right,-SPEED*dt);
+    if(mR)vel.addScaledVector(right,SPEED*dt);
+    camera.position.add(vel);
+    camera.position.y=1.7;
+    clampToCross(camera.position);
+  }
+  checkProximity();
+  renderer.render(scene,camera);
+}
+animate();
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// ── Config Panel ──────────────────────────────────────────────
+const cfgPanel=document.getElementById('config-panel');
+const cfgInput=document.getElementById('gas-url-input');
+const cfgStatus=document.getElementById('cfg-status');
+function openConfig(){safeExitPointerLock();cfgInput.value=gasUrl;cfgStatus.textContent='';cfgStatus.className='';cfgPanel.classList.add('open');}
+function closeConfig(){cfgPanel.classList.remove('open');}
+document.getElementById('config-btn').addEventListener('click',openConfig);
+document.getElementById('start-config-link').addEventListener('click',openConfig);
+document.getElementById('close-config').addEventListener('click',closeConfig);
+document.getElementById('cfg-cancel-btn').addEventListener('click',closeConfig);
+document.getElementById('cfg-test-btn').addEventListener('click',async()=>{
+  const url=cfgInput.value.trim();
+  if(!url){cfgStatus.textContent='Please enter a URL.';cfgStatus.className='err';return;}
+  cfgStatus.textContent='Testing connection…';cfgStatus.className='loading';
+  try{
+    const data=await fetchGalleryData(url);
+    const total=WALL_ORDER.reduce((s,w)=>s+(data.walls&&data.walls[w]?data.walls[w].length:0),0);
+    cfgStatus.textContent=`✓ Connected — ${total} artwork(s) found across ${WALL_ORDER.length} walls`;
+    cfgStatus.className='ok';
+    gasUrl=url;localStorage.setItem('galerie_gas_url',url);updateStartStatus();
+    setTimeout(async()=>{closeConfig();await loadAndBuildGallery(gasUrl,true);},900);
+  }catch(e){cfgStatus.textContent='✗ Connection failed: '+e.message;cfgStatus.className='err';}
+});
+document.getElementById('reload-btn').addEventListener('click',()=>{loadAndBuildGallery(gasUrl);});
+
+// ── Start screen ──────────────────────────────────────────────
+document.getElementById('enter-btn').addEventListener('click',async()=>{
+  const loading=document.getElementById('start-loading');
+  loading.textContent=gasUrl?'FETCHING DATA…':'OPENING GALLERY…';
+  const ss=document.getElementById('start-screen');
+  ss.style.opacity='0';ss.style.pointerEvents='none';
+  setTimeout(async()=>{
+    ss.style.display='none';
+    if(gasUrl){await loadAndBuildGallery(gasUrl,true);}
+    else{showToast('No data source configured — use ⚙ DATA SOURCE to connect your spreadsheet.');}
+  },600);
+});
+
+// ── Mobile touch controls ─────────────────────────────────────
+if(isTouchDevice)document.body.classList.add('touch-device');
+const joystickZone=document.getElementById('joystick-zone');
+const joystickBase=document.getElementById('joystick-base');
+const joystickThumb=document.getElementById('joystick-thumb');
+const JOYSTICK_RADIUS=42;
+let joyActive=false,joyTouchId=null,joyOriginX=0,joyOriginY=0,joyDeltaX=0,joyDeltaY=0;
+joystickZone.addEventListener('touchstart',e=>{e.preventDefault();if(joyActive)return;const t=e.changedTouches[0];joyTouchId=t.identifier;joyOriginX=t.clientX;joyOriginY=t.clientY;joyActive=true;joystickBase.style.left=joyOriginX+'px';joystickBase.style.top=joyOriginY+'px';joystickBase.classList.add('active');joystickThumb.style.transform='translate(-50%, -50%)';joyDeltaX=joyDeltaY=0;},{passive:false});
+joystickZone.addEventListener('touchmove',e=>{e.preventDefault();for(let i=0;i<e.changedTouches.length;i++){const t=e.changedTouches[i];if(t.identifier!==joyTouchId)continue;const dx=t.clientX-joyOriginX,dy=t.clientY-joyOriginY,dist=Math.sqrt(dx*dx+dy*dy),clamped=Math.min(dist,JOYSTICK_RADIUS),angle=Math.atan2(dy,dx),tx=Math.cos(angle)*clamped,ty=Math.sin(angle)*clamped;joystickThumb.style.transform=`translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px))`;joyDeltaX=tx/JOYSTICK_RADIUS;joyDeltaY=ty/JOYSTICK_RADIUS;}},{passive:false});
+function endJoystick(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyTouchId){joyActive=false;joyTouchId=null;joyDeltaX=joyDeltaY=0;mF=mB=mL=mR=false;joystickBase.classList.remove('active');joystickThumb.style.transform='translate(-50%, -50%)';}}}
+joystickZone.addEventListener('touchend',endJoystick,{passive:false});
+joystickZone.addEventListener('touchcancel',endJoystick,{passive:false});
+const lookZone=document.getElementById('look-zone');
+const lookHint=document.getElementById('look-hint');
+const LOOK_SENS=0.004;
+let lookTouchId=null,lookLastX=0,lookLastY=0,lookHintShown=true;
+lookZone.addEventListener('touchstart',e=>{e.preventDefault();if(lookTouchId!==null)return;const t=e.changedTouches[0];lookTouchId=t.identifier;lookLastX=t.clientX;lookLastY=t.clientY;if(lookHintShown){lookHint.style.opacity='0';lookHintShown=false;}},{passive:false});
+lookZone.addEventListener('touchmove',e=>{e.preventDefault();for(let i=0;i<e.changedTouches.length;i++){const t=e.changedTouches[i];if(t.identifier!==lookTouchId)continue;yaw-=(t.clientX-lookLastX)*LOOK_SENS;pitch-=(t.clientY-lookLastY)*LOOK_SENS;pitch=Math.max(-Math.PI/3,Math.min(Math.PI/3,pitch));lookLastX=t.clientX;lookLastY=t.clientY;}},{passive:false});
+function endLook(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===lookTouchId)lookTouchId=null;}}
+lookZone.addEventListener('touchend',endLook,{passive:false});
+lookZone.addEventListener('touchcancel',endLook,{passive:false});
+window._joystickTick=function(){if(!isTouchDevice||!joyActive)return;const DEAD=0.12;mF=joyDeltaY<-DEAD;mB=joyDeltaY>DEAD;mL=joyDeltaX<-DEAD;mR=joyDeltaX>DEAD;};
+const interactBtn=document.getElementById('interact-btn');
+interactBtn.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();if(nearestArtwork)openDetail(nearestArtwork.data);},{passive:false});
+interactBtn.addEventListener('click',()=>{if(nearestArtwork)openDetail(nearestArtwork.data);});
+</script>
+</body>
+</html>
